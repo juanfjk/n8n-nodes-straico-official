@@ -41,6 +41,10 @@ export class StraicoOfficial implements INodeType {
 						value: 'agent',
 					},
 					{
+						name: 'Chat',
+						value: 'chat',
+					},
+					{
 						name: 'File',
 						value: 'file',
 					},
@@ -61,8 +65,16 @@ export class StraicoOfficial implements INodeType {
 						value: 'rag',
 					},
 					{
+						name: 'TTS',
+						value: 'tts',
+					},
+					{
 						name: 'User',
 						value: 'user',
+					},
+					{
+						name: 'Video',
+						value: 'video',
 					},
 				],
 				default: 'prompt',
@@ -106,7 +118,7 @@ export class StraicoOfficial implements INodeType {
 					{
 						name: 'Get Many',
 						value: 'getAll',
-						action: 'Get many models information',
+						action: 'Get all models information v1',
 						routing: {
 							request: {
 								method: 'GET',
@@ -114,8 +126,33 @@ export class StraicoOfficial implements INodeType {
 							},
 						},
 					},
+					{
+						name: 'Get All Models v2',
+						value: 'getAllModelsInfo',
+						action: 'Get all models information v2',
+					},
+					{
+						name: 'Get Specific Model v2',
+						value: 'getSpecificModel',
+						action: 'Get specific model information v2',
+					},
 				],
 				default: 'getAll',
+			},
+			{
+				displayName: 'Model ID',
+				name: 'modelId',
+				type: 'string',
+				default: '',
+				required: true,
+				description: 'The ID of the specific model to get information for (e.g., openai/gpt-4, meta-llama/llama-3.1-8b)',
+				placeholder: 'openai/gpt-4.1',
+				displayOptions: {
+					show: {
+						resource: ['models'],
+						operation: ['getSpecificModel'],
+					},
+				},
 			},
 			{
 				displayName: 'Operation',
@@ -141,6 +178,31 @@ export class StraicoOfficial implements INodeType {
 					},
 				],
 				default: 'completion',
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+					},
+				},
+				options: [
+					{
+						name: 'Completion V2',
+						value: 'completionV2',
+						action: 'Create a chat completion',
+						routing: {
+							request: {
+								method: 'POST',
+								url: '/v2/chat/completions',
+							},
+						},
+					},
+				],
+				default: 'completionV2',
 			},
 			{
 				displayName: 'Model Names or IDs',
@@ -317,6 +379,220 @@ export class StraicoOfficial implements INodeType {
 					},
 				},
 			},
+			// Chat Completion V2 Fields
+			{
+				displayName: 'Model Names or IDs',
+				name: 'models',
+				type: 'multiOptions',
+				description: 'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				hint: 'Select one model for chat completion. Leave empty to use smart LLM selector.',
+				typeOptions: {
+					loadOptionsMethod: 'getModels',
+				},
+				default: [],
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+						operation: ['completionV2'],
+					},
+				},
+			},
+			{
+				displayName: 'Previous Messages',
+				name: 'previousMessages',
+				type: 'json',
+				default: '',
+				description: 'Messages from previous chat completion (drag and drop from previous node output). Should be an array of message objects.',
+				hint: 'Designed for drag and drop the full_current_chat field from previous completions outputs.',
+				placeholder: '[{"role": "user", "content": "Hello"}, {"role": "assistant", "content": "Hi!"}]',
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+						operation: ['completionV2'],
+					},
+				},
+			},
+			{
+				displayName: 'New Messages',
+				name: 'messages',
+				type: 'fixedCollection',
+				default: { message: [{ role: 'user', content: [{ type: 'text', text: '' }] }] },
+				required: false,
+				description: 'New messages to add to the chat completion (will be appended after previous messages)',
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+						operation: ['completionV2'],
+					},
+				},
+				typeOptions: {
+					multipleValues: true,
+				},
+				options: [
+					{
+						name: 'message',
+						displayName: 'Message',
+						values: [
+							{
+								displayName: 'Role',
+								name: 'role',
+								type: 'options',
+								options: [
+									{
+										name: 'User',
+										value: 'user',
+									},
+									{
+										name: 'Assistant',
+										value: 'assistant',
+									},
+								],
+								default: 'user',
+								description: 'The role of the message sender',
+							},
+							{
+								displayName: 'Content',
+								name: 'content',
+								type: 'fixedCollection',
+								default: { item: [{ type: 'text', text: '' }] },
+								required: true,
+								description: 'The content of the message',
+								typeOptions: {
+									multipleValues: true,
+								},
+								options: [
+									{
+										name: 'item',
+										displayName: 'Content Item',
+										values: [
+											{
+												displayName: 'Type',
+												name: 'type',
+												type: 'options',
+												options: [
+													{
+														name: 'Text',
+														value: 'text',
+													},
+													{
+														name: 'Image URL',
+														value: 'image_url',
+													},
+												],
+												default: 'text',
+												description: 'The type of content',
+											},
+											{
+												displayName: 'Text',
+												name: 'text',
+												type: 'string',
+												default: '',
+												description: 'The text content',
+												displayOptions: {
+													show: {
+														type: ['text'],
+													},
+												},
+											},
+											{
+												displayName: 'Image URL',
+												name: 'image_url',
+												type: 'string',
+												default: '',
+												description: 'The URL of the image',
+												displayOptions: {
+													show: {
+														type: ['image_url'],
+													},
+												},
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+				],
+				routing: {
+					request: {
+						body: {
+							messages: '={{ $value.message }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Smart LLM Selector',
+				name: 'smart_llm_selector',
+				type: 'collection',
+				placeholder: 'Add Selector',
+				default: {},
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+						operation: ['completionV2'],
+						'@version': [1, 2],
+					},
+				},
+				options: [
+					{
+						displayName: 'Pricing Method',
+						name: 'pricing_method',
+						type: 'options',
+						options: [
+							{ name: 'Quality', value: 'quality' },
+							{ name: 'Balance', value: 'balance' },
+							{ name: 'Budget', value: 'budget' },
+						],
+						default: 'balance',
+						description: 'Pricing strategy for model selection',
+					},
+				],
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'additionalFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: {
+					show: {
+						resource: ['chat'],
+						operation: ['completionV2'],
+					},
+				},
+				options: [
+					{
+						displayName: 'Temperature',
+						name: 'temperature',
+						type: 'number',
+						default: 0.7,
+						description: 'Controls creativity and diversity of generated text (0-2)',
+						typeOptions: {
+							minValue: 0,
+							maxValue: 2,
+						},
+					},
+					{
+						displayName: 'Max Tokens',
+						name: 'max_tokens',
+						type: 'number',
+						default: 100,
+						description: 'Maximum tokens to generate',
+						typeOptions: {
+							minValue: 1,
+							maxValue: 2048,
+						},
+					},
+					{
+						displayName: 'Replace Failed Models',
+						name: 'replace_failed_models',
+						type: 'boolean',
+						default: false,
+						description: 'Whether to replace failed models with similar ones if available',
+					},
+				],
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
@@ -331,11 +607,22 @@ export class StraicoOfficial implements INodeType {
 					{
 						name: 'Generate Image',
 						value: 'generate',
-						action: 'Generate an image',
+						action: 'Generate an image v0',
 						routing: {
 							request: {
 								method: 'POST',
 								url: '/v0/image/generation',
+							},
+						},
+					},
+					{
+						name: 'Generate Image V1',
+						value: 'generateV1',
+						action: 'Generate an image v1',
+						routing: {
+							request: {
+								method: 'POST',
+								url: '/v1/image/generation',
 							},
 						},
 					},
@@ -484,6 +771,487 @@ export class StraicoOfficial implements INodeType {
 						resource: ['image'],
 						operation: ['generate'],
 						enhance: [true],
+					},
+				},
+			},
+			// Image Generation V1 Fields
+			{
+				displayName: 'Model',
+				name: 'model',
+				type: 'options',
+				description: 'Choose from the list, or specify ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				typeOptions: {
+					loadOptionsMethod: 'getImageModels',
+				},
+				default: '',
+				required: true,
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							model: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				typeOptions: {
+					rows: 4,
+				},
+				default: '',
+				required: true,
+				description: 'A detailed textual description of the image to be generated',
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							description: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Size',
+				name: 'size',
+				type: 'options',
+				options: [
+					{
+						name: 'Square',
+						value: 'square',
+					},
+					{
+						name: 'Square HD',
+						value: 'square_hd',
+					},
+					{
+						name: 'Landscape',
+						value: 'landscape',
+					},
+					{
+						name: 'Portrait',
+						value: 'portrait',
+					},
+				],
+				default: 'square',
+				required: true,
+				description: 'The desired image dimensions. Square HD is only available for fal-ai/bytedance/seedream/v4/edit model',
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							size: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Variations',
+				name: 'variations',
+				type: 'number',
+				typeOptions: {
+					minValue: 1,
+					maxValue: 4,
+				},
+				default: 1,
+				required: true,
+				description: 'Number of images to generate. Minimum: 1, Maximum: 4',
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							variations: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Image URLs',
+				name: 'image_urls',
+				type: 'string',
+				typeOptions: {
+					multipleValues: true,
+					multipleValueButtonText: 'Add Image URL',
+				},
+				default: [],
+				description: 'An array of image URLs that will be used as context. Applies to fal-ai/nano-banana-edit and fal-ai/bytedance/seedream/v4/edit models',
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+						model: ['fal-ai/nano-banana-edit', 'fal-ai/bytedance/seedream/v4/edit'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							image_urls: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Image URL',
+				name: 'image_url',
+				type: 'string',
+				default: '',
+				description: 'String with the image URL to be used as context or edition base. Applies to fal-ai/ideogram/v3/replace-background and fal-ai/flux-pro/kontext models',
+				displayOptions: {
+					show: {
+						resource: ['image'],
+						operation: ['generateV1'],
+						model: ['fal-ai/ideogram/v3/replace-background', 'fal-ai/flux-pro/kontext'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							image_url: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['video'],
+					},
+				},
+				options: [
+					{
+						name: 'Generate Video',
+						value: 'generate',
+						action: 'Generate a video from image',
+						routing: {
+							request: {
+								method: 'POST',
+								url: '/v1/image/tovideo',
+							},
+						},
+					},
+				],
+				default: 'generate',
+			},
+			{
+				displayName: 'Model',
+				name: 'model',
+				type: 'options',
+				description: 'Choose from the list, or specify ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				typeOptions: {
+					loadOptionsMethod: 'getVideoModels',
+				},
+				default: '',
+				required: true,
+				displayOptions: {
+					show: {
+						resource: ['video'],
+						operation: ['generate'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							model: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				typeOptions: {
+					rows: 3,
+				},
+				default: '',
+				required: true,
+				description: 'A detailed textual description of the video to be generated',
+				displayOptions: {
+					show: {
+						resource: ['video'],
+						operation: ['generate'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							description: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Size',
+				name: 'size',
+				type: 'options',
+				options: [
+					{
+						name: 'Square',
+						value: 'square',
+					},
+					{
+						name: 'Landscape',
+						value: 'landscape',
+					},
+					{
+						name: 'Portrait',
+						value: 'portrait',
+					},
+				],
+				default: 'landscape',
+				required: true,
+				description: 'The desired video dimensions',
+				displayOptions: {
+					show: {
+						resource: ['video'],
+						operation: ['generate'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							size: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Duration',
+				name: 'duration',
+				type: 'number',
+				typeOptions: {
+					minValue: 1,
+					maxValue: 60,
+				},
+				default: 5,
+				required: true,
+				description: 'The duration in seconds of the video. Usually, 5 is a valid value, but the valid durations depend on the model',
+				displayOptions: {
+					show: {
+						resource: ['video'],
+						operation: ['generate'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							duration: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Image URL',
+				name: 'image_url',
+				type: 'string',
+				default: '',
+				required: true,
+				description: 'The URL of the image to be taken as basis of the output video',
+				placeholder: 'https://example.com/image.jpg',
+				displayOptions: {
+					show: {
+						resource: ['video'],
+						operation: ['generate'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							image_url: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['tts'],
+					},
+				},
+				options: [
+					{
+						name: 'Create',
+						value: 'create',
+						action: 'Convert text to speech',
+						routing: {
+							request: {
+								method: 'POST',
+								url: '/v1/tts/create',
+							},
+						},
+					},
+				],
+				default: 'create',
+			},
+			{
+				displayName: 'Model',
+				name: 'model',
+				type: 'options',
+				options: [
+					{
+						name: 'Eleven Multilingual V2',
+						value: 'eleven_multilingual_v2',
+					},
+					{
+						name: 'TTS-1',
+						value: 'tts-1',
+					},
+				],
+				default: 'tts-1',
+				required: true,
+				description: 'Specifies the model to use for the TTS conversion',
+				displayOptions: {
+					show: {
+						resource: ['tts'],
+						operation: ['create'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							model: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Text',
+				name: 'text',
+				type: 'string',
+				typeOptions: {
+					rows: 4,
+				},
+				default: '',
+				required: true,
+				description: 'The actual text content that you want to convert into speech (Up to 4,000 characters)',
+				displayOptions: {
+					show: {
+						resource: ['tts'],
+						operation: ['create'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							text: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Voice',
+				name: 'voice_id',
+				type: 'options',
+				options: [
+					{
+						name: 'Alloy',
+						value: 'alloy',
+					},
+					{
+						name: 'Echo',
+						value: 'echo',
+					},
+					{
+						name: 'Fable',
+						value: 'fable',
+					},
+					{
+						name: 'Onyx',
+						value: 'onyx',
+					},
+					{
+						name: 'Nova',
+						value: 'nova',
+					},
+					{
+						name: 'Shimmer',
+						value: 'shimmer',
+					},
+				],
+				default: 'alloy',
+				required: true,
+				description: 'Voice to use for TTS-1 model',
+				displayOptions: {
+					show: {
+						resource: ['tts'],
+						operation: ['create'],
+						model: ['tts-1'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							voice_id: '={{ $value }}',
+						},
+					},
+				},
+			},
+			{
+				displayName: 'Voice',
+				name: 'voice_id',
+				type: 'options',
+				description: 'Choose from the list, or specify voice ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+				hint: 'Please click on the three dots and then on "Refresh list" to see the full list of voices.',
+				options: [
+					{
+						name: 'Load from ElevenLabs...',
+						value: '',
+						description: 'Click "Refresh list" to load available voices from ElevenLabs',
+					},
+					
+					{
+						name: 'Clyde',
+						value: 'clyde',
+						description: 'Great for character use-cases',
+					}
+				],
+				typeOptions: {
+					loadOptionsMethod: 'getElevenLabsVoices',
+				},
+				default: 'clyde',
+				required: true,
+				displayOptions: {
+					show: {
+						resource: ['tts'],
+						operation: ['create'],
+						model: ['eleven_multilingual_v2'],
+					},
+				},
+				routing: {
+					request: {
+						body: {
+							voice_id: '={{ $value }}',
+						},
 					},
 				},
 			},
@@ -980,6 +1748,126 @@ export class StraicoOfficial implements INodeType {
 					throw new NodeOperationError(this.getNode(), `Failed to load models: ${error.message}`);
 				}
 			},
+			async getVideoModels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				try {
+					const options: IHttpRequestOptions = {
+						method: 'GET',
+						url: 'https://api.straico.com/v2/models',
+						headers: {
+							Accept: 'application/json',
+							'Content-Type': 'application/json',
+						},
+						json: true,
+					};
+
+					const response = await this.helpers.httpRequestWithAuthentication.call(
+						this,
+						'straicoApi',
+						options,
+					);
+
+					if (!response?.data || !Array.isArray(response.data)) {
+						throw new NodeOperationError(this.getNode(), 'Invalid response format from the API');
+					}
+
+					// Filter models with model_type: "video"
+					const videoModels = response.data.filter((model: any) => model.model_type === 'video');
+
+					return videoModels.map((model: any) => ({
+						name: model.name,
+						value: model.id,
+						description: model.description || `Video model: ${model.name}`,
+					}));
+				} catch (error) {
+					Logger.error('Error loading video models in "Straico" node', { error: error.message });
+					throw new NodeOperationError(this.getNode(), `Failed to load video models: ${error.message}`);
+				}
+			},
+			async getImageModels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				try {
+					const options: IHttpRequestOptions = {
+						method: 'GET',
+						url: 'https://api.straico.com/v2/models',
+						headers: {
+							Accept: 'application/json',
+							'Content-Type': 'application/json',
+						},
+						json: true,
+					};
+
+					const response = await this.helpers.httpRequestWithAuthentication.call(
+						this,
+						'straicoApi',
+						options,
+					);
+
+					if (!response?.data || !Array.isArray(response.data)) {
+						throw new NodeOperationError(this.getNode(), 'Invalid response format from the API');
+					}
+
+					// Filter models with model_type: "image"
+					const imageModels = response.data.filter((model: any) => model.model_type === 'image');
+
+					return imageModels.map((model: any) => ({
+						name: model.name,
+						value: model.id,
+						description: model.description || `Image model: ${model.name}`,
+					}));
+				} catch (error) {
+					Logger.error('Error loading image models in "Straico" node', { error: error.message });
+					throw new NodeOperationError(this.getNode(), `Failed to load image models: ${error.message}`);
+				}
+			},
+			async getElevenLabsVoices(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				// Static options that are always available
+				const staticVoices = [
+					{
+						name: 'Clyde',
+						value: 'clyde',
+						description: 'Great for character use-cases',
+					}
+				];
+
+				try {
+					const options: IHttpRequestOptions = {
+						method: 'GET',
+						url: 'https://api.straico.com/v1/tts/elevenlabslist',
+						headers: {
+							Accept: 'application/json',
+							'Content-Type': 'application/json',
+						},
+						json: true,
+					};
+
+					const response = await this.helpers.httpRequestWithAuthentication.call(
+						this,
+						'straicoApi',
+						options,
+					);
+
+					if (!response?.data?.voices || !Array.isArray(response.data.voices)) {
+						// Return static voices if the API response is invalid
+						return staticVoices;
+					}
+
+					const apiVoices = response.data.voices.map((voice: any) => ({
+						name: voice.name,
+						value: voice.voice_id,
+						description: voice.description || `Voice: ${voice.name}`,
+					}));
+
+					// Combine static and API voices, removing duplicates based on name (not value for static voices)
+					const staticNames = new Set(staticVoices.map(v => v.name.toLowerCase()));
+					const uniqueApiVoices = apiVoices.filter((voice: any) => !staticNames.has(voice.name.toLowerCase()));
+
+					// Return static voices first, then API voices
+					return [...staticVoices, ...uniqueApiVoices];
+				} catch (error) {
+					Logger.error('Error loading ElevenLabs voices in "Straico" node', { error: error.message });
+					// Return static voices instead of throwing an error
+					return staticVoices;
+				}
+			},
 		},
 	};
 
@@ -1419,6 +2307,38 @@ export class StraicoOfficial implements INodeType {
 				} else {
 					returnData.push({ json: response, pairedItem: { item: i } });
 				}
+			} else if (resource === 'models' && operation === 'getAllModelsInfo') {
+				const options: IHttpRequestOptions = {
+					method: 'GET',
+					url: 'https://api.straico.com/v2/models',
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ json: response, pairedItem: { item: i } });
+			} else if (resource === 'models' && operation === 'getSpecificModel') {
+				const modelId = this.getNodeParameter('modelId', i) as string;
+
+				if (!modelId) {
+					throw new NodeOperationError(this.getNode(), 'Model ID is required for getting specific model information.');
+				}
+
+				const options: IHttpRequestOptions = {
+					method: 'GET',
+					url: `https://api.straico.com/v2/models/${modelId}`,
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ json: response, pairedItem: { item: i } });
 			} else if (resource === 'prompt' && operation === 'completion') {
 				const models = this.getNodeParameter('models', i, []);
 				const smartLlmSelector = this.getNodeParameter('smart_llm_selector', i, undefined);
@@ -1535,6 +2455,252 @@ export class StraicoOfficial implements INodeType {
 						item: i,
 					},
 				});
+			} else if (resource === 'chat' && operation === 'completionV2') {
+				const models = this.getNodeParameter('models', i, []);
+				const smartLlmSelector = this.getNodeParameter('smart_llm_selector', i, undefined);
+				const previousMessages = this.getNodeParameter('previousMessages', i, '') as any; // Can be string or object/array
+				const messagesData = this.getNodeParameter('messages', i) as any;
+				const additionalFields = this.getNodeParameter('additionalFields', i, {}) as Record<
+					string,
+					any
+				>;
+
+				// Validate models vs smart selector logic
+				const hasModels = Array.isArray(models) && models.length > 0;
+				const isSmartSelectorObj =
+					smartLlmSelector &&
+					typeof smartLlmSelector === 'object' &&
+					!Array.isArray(smartLlmSelector);
+				const hasSmartSelector =
+					isSmartSelectorObj &&
+					'pricing_method' in smartLlmSelector;
+				
+				if (!hasModels && !hasSmartSelector) {
+					throw new NodeOperationError(
+						this.getNode(),
+						'You must provide either models or smart_llm_selector.',
+					);
+				}
+				if (hasModels && hasSmartSelector) {
+					throw new NodeOperationError(
+						this.getNode(),
+						'You cannot provide both models and smart_llm_selector.',
+					);
+				}
+
+				// Function to normalize content format
+				const normalizeContent = (content: any): any[] => {
+					if (!content) return [];
+					
+					// If content is a simple string, convert to structured format
+					if (typeof content === 'string') {
+						return [{ type: 'text', text: content }];
+					}
+					
+					// If content is already an array of structured objects, return as-is
+					if (Array.isArray(content)) {
+						return content.map(item => {
+							// If item is a string, convert to structured format
+							if (typeof item === 'string') {
+								return { type: 'text', text: item };
+							}
+							// If item is already structured, return as-is
+							return item;
+						});
+					}
+					
+					// If content is a single structured object, wrap in array
+					if (typeof content === 'object' && content.type) {
+						return [content];
+					}
+					
+					return [];
+				};
+
+				// Start with previous messages if provided
+				const messages: any[] = [];
+				
+				// Process previous messages from drag & drop
+				if (previousMessages) {
+					try {
+						let parsedPreviousMessages: any[] = [];
+						
+						// Case 1: previousMessages is already an array (direct drag & drop)
+						if (Array.isArray(previousMessages)) {
+							parsedPreviousMessages = previousMessages;
+						}
+						// Case 2: previousMessages is an object with array structure
+						else if (typeof previousMessages === 'object' && previousMessages !== null) {
+							// Handle case where it's wrapped in an object structure
+							if (Array.isArray(previousMessages.value)) {
+								parsedPreviousMessages = previousMessages.value;
+							} else if (previousMessages.data && Array.isArray(previousMessages.data)) {
+								parsedPreviousMessages = previousMessages.data;
+							} else {
+								// Try to find array in object properties
+								const arrayProp = Object.values(previousMessages).find(val => Array.isArray(val));
+								if (arrayProp) {
+									parsedPreviousMessages = arrayProp as any[];
+								} else {
+									// Handle edge case where object might have toString representation
+									const objString = previousMessages.toString();
+									if (objString.includes('[Array:') || objString.startsWith('Array:')) {
+										// Convert object back to string and process as string
+										const jsonMatch = objString.match(/(\[{.*}\])/s);
+										if (jsonMatch) {
+											parsedPreviousMessages = JSON.parse(jsonMatch[1]);
+										}
+									}
+								}
+							}
+						}
+						// Case 3: previousMessages is a string (JSON or with n8n artifacts)
+						else if (typeof previousMessages === 'string' && previousMessages.trim()) {
+							// Clean the string from n8n drag & drop artifacts
+							let cleanedMessages = previousMessages.trim();
+							
+							// Remove n8n array wrapper patterns:
+							// Pattern 1: [Array: [...]] -> [...]
+							if (cleanedMessages.startsWith('[Array: ') && cleanedMessages.endsWith(']')) {
+								cleanedMessages = cleanedMessages.slice(8, -1); // Remove '[Array: ' and final ']'
+							}
+							
+							// Pattern 2: Array: [...] -> [...]
+							if (cleanedMessages.startsWith('Array: ')) {
+								cleanedMessages = cleanedMessages.slice(7); // Remove 'Array: '
+							}
+							
+							// Pattern 3: Remove any remaining wrapper patterns like: [Object, Object] or similar
+							// If it looks like n8n object representation, try to extract the JSON part
+							const jsonMatch = cleanedMessages.match(/(\[{.*}\])/s);
+							if (jsonMatch) {
+								cleanedMessages = jsonMatch[1];
+							}
+							
+							parsedPreviousMessages = JSON.parse(cleanedMessages);
+						}
+						
+						// Process the array of messages
+						if (Array.isArray(parsedPreviousMessages)) {
+							for (const prevMsg of parsedPreviousMessages) {
+								if (prevMsg && typeof prevMsg === 'object') {
+									const normalizedMessage = {
+										role: prevMsg.role || 'user',
+										content: normalizeContent(prevMsg.content),
+									};
+									if (normalizedMessage.content.length > 0) {
+										messages.push(normalizedMessage);
+									}
+								}
+							}
+						}
+					} catch (error) {
+						throw new NodeOperationError(
+							this.getNode(),
+							`Invalid format in previous messages. Input type: ${typeof previousMessages}. Original input: "${JSON.stringify(previousMessages)}". Error: ${error.message}`,
+						);
+					}
+				}
+
+				// Process new messages from the fixedCollection format
+				if (messagesData?.message && Array.isArray(messagesData.message)) {
+					for (const msg of messagesData.message) {
+						const message: any = {
+							role: msg.role || 'user',
+							content: [],
+						};
+
+						// Process content items from fixedCollection
+						if (msg.content?.item && Array.isArray(msg.content.item)) {
+							for (const contentItem of msg.content.item) {
+								if (contentItem.type === 'text' && contentItem.text) {
+									message.content.push({
+										type: 'text',
+										text: contentItem.text,
+									});
+								} else if (contentItem.type === 'image_url' && contentItem.image_url) {
+									// Handle the nested URL structure from fixedCollection
+									let imageUrl = '';
+									if (contentItem.image_url.url && Array.isArray(contentItem.image_url.url)) {
+										// If url is an array (from fixedCollection), get the first item's url
+										imageUrl = contentItem.image_url.url[0]?.url || '';
+									} else if (typeof contentItem.image_url.url === 'string') {
+										// If url is directly a string
+										imageUrl = contentItem.image_url.url;
+									} else if (typeof contentItem.image_url === 'string') {
+										// If image_url is directly a string
+										imageUrl = contentItem.image_url;
+									}
+									
+									if (imageUrl) {
+										message.content.push({
+											type: 'image_url',
+											image_url: {
+												url: imageUrl,
+											},
+										});
+									}
+								}
+							}
+						}
+
+						// Add message only if it has content
+						if (message.content.length > 0) {
+							messages.push(message);
+						}
+					}
+				}
+
+				// Validate that we have at least one message
+				if (messages.length === 0) {
+					throw new NodeOperationError(
+						this.getNode(),
+						'At least one message is required for chat completion. Provide either previous messages or new messages.',
+					);
+				}
+
+				const body: Record<string, any> = { messages };
+				
+				// Process additional fields
+				['temperature', 'max_tokens', 'replace_failed_models'].forEach((field) => {
+					if (additionalFields[field] !== undefined) {
+						body[field] = additionalFields[field];
+					}
+				});
+				
+				// Handle models vs smart selector
+				if (hasModels) {
+					// For chat completion v2, we need to send a single model, not an array
+					body.model = models[0];
+				}
+				if (hasSmartSelector) {
+					// For chat completion v2, set quantity to 1 since it only supports single model
+					const selectorWithQuantity = { ...smartLlmSelector, quantity: 1 };
+					body.smart_llm_selector = selectorWithQuantity;
+				}
+
+				const options: IHttpRequestOptions = {
+					method: 'POST',
+					url: 'https://api.straico.com/v2/chat/completions',
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					body,
+					json: true,
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ 
+					json: response,
+					pairedItem: {
+						item: i,
+					},
+				});
 			} else if (resource === 'image' && operation === 'generate') {
 				const model = this.getNodeParameter('model', i);
 				const description = this.getNodeParameter('description', i);
@@ -1568,6 +2734,127 @@ export class StraicoOfficial implements INodeType {
 				const options: IHttpRequestOptions = {
 					method: 'POST',
 					url: 'https://api.straico.com/v0/image/generation',
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					body,
+					json: true,
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ 
+					json: response,
+					pairedItem: {
+						item: i,
+					},
+				});
+			} else if (resource === 'image' && operation === 'generateV1') {
+				const model = this.getNodeParameter('model', i);
+				const description = this.getNodeParameter('description', i);
+				const size = this.getNodeParameter('size', i);
+				const variations = this.getNodeParameter('variations', i);
+				
+				const body: any = {
+					model,
+					description,
+					size,
+					variations,
+				};
+
+				// Add image_urls for specific models
+				if (model === 'fal-ai/nano-banana-edit' || model === 'fal-ai/bytedance/seedream/v4/edit') {
+					const imageUrls = this.getNodeParameter('image_urls', i, []) as string[];
+					if (imageUrls && Array.isArray(imageUrls) && imageUrls.length > 0) {
+						body.image_urls = imageUrls;
+					}
+				}
+
+				// Add image_url for specific models
+				if (model === 'fal-ai/ideogram/v3/replace-background' || model === 'fal-ai/flux-pro/kontext') {
+					const imageUrl = this.getNodeParameter('image_url', i, '');
+					if (imageUrl) {
+						body.image_url = imageUrl;
+					}
+				}
+
+				const options: IHttpRequestOptions = {
+					method: 'POST',
+					url: 'https://api.straico.com/v1/image/generation',
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					body,
+					json: true,
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ 
+					json: response,
+					pairedItem: {
+						item: i,
+					},
+				});
+			} else if (resource === 'video' && operation === 'generate') {
+				const model = this.getNodeParameter('model', i);
+				const description = this.getNodeParameter('description', i);
+				const size = this.getNodeParameter('size', i);
+				const duration = this.getNodeParameter('duration', i);
+				const image_url = this.getNodeParameter('image_url', i);
+
+				const body: any = {
+					model,
+					description,
+					size,
+					duration,
+					image_url,
+				};
+
+				const options: IHttpRequestOptions = {
+					method: 'POST',
+					url: 'https://api.straico.com/v1/image/tovideo',
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					body,
+					json: true,
+				};
+
+				const response = await this.helpers.httpRequestWithAuthentication.call(
+					this,
+					'straicoApi',
+					options,
+				);
+
+				returnData.push({ 
+					json: response,
+					pairedItem: {
+						item: i,
+					},
+				});
+			} else if (resource === 'tts' && operation === 'create') {
+				const model = this.getNodeParameter('model', i);
+				const text = this.getNodeParameter('text', i);
+				const voice_id = this.getNodeParameter('voice_id', i);
+
+				const body: any = {
+					model,
+					text,
+					voice_id,
+				};
+
+				const options: IHttpRequestOptions = {
+					method: 'POST',
+					url: 'https://api.straico.com/v1/tts/create',
 					headers: {
 						'Content-Type': 'application/json',
 					},
