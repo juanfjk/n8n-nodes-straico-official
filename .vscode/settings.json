@@ -1,0 +1,18 @@
+{
+  "files.autoSave": "onFocusChange",
+  "files.autoSaveDelay": 100,
+  "editor.formatOnSave": false,
+  "files.watcherExclude": {
+    "/node_modules/": true
+  },
+  "search.exclude": {
+    "/node_modules": true,
+    "/bower_components": true
+  },
+  "files.associations": {
+    "*.js": "javascript"
+  },
+  "editor.defaultFormatter": null,
+  "javascript.format.enable": false,
+  "typescript.format.enable": false
+}
